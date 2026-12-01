@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { ErrorBox } from '../components/ui'
 import AuthShell from './AuthForm'
@@ -9,6 +9,7 @@ export default function Register() {
   const { user, register } = useAuth()
   const navigate = useNavigate()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -33,13 +34,16 @@ export default function Register() {
   }
 
   return (
-    <AuthShell title="Create your account" subtitle="Start building your skill-based career plan."
-      footer={<>Already have an account? <Link to="/login" className="font-semibold text-violet-400 hover:text-violet-300">Log in</Link></>}>
+    <AuthShell
+      title="Create your account"
+      subtitle="Start building your verified skill profile and career roadmap."
+      footer={<>Already have an account? <Link to="/login" className="font-semibold text-violet-400 hover:text-violet-300">Log in</Link></>}
+    >
       <form onSubmit={submit} className="space-y-4">
         <ErrorBox message={error} />
         <div>
           <label className="label">Full name</label>
-          <input className="input" required minLength={2} placeholder="Your name" value={form.name} onChange={set('name')} />
+          <input className="input" required minLength={2} placeholder="Your full name" value={form.name} onChange={set('name')} />
         </div>
         <div>
           <label className="label">Email</label>
@@ -48,15 +52,39 @@ export default function Register() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label">Password</label>
-            <input className="input" type="password" required placeholder="Min 8 characters" value={form.password} onChange={set('password')} />
+            <div className="relative">
+              <input
+                className="input !pr-10"
+                type={showPw ? 'text' : 'password'}
+                required
+                placeholder="Min 8 chars"
+                value={form.password}
+                onChange={set('password')}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPw(!showPw)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-white"
+                aria-label={showPw ? 'Hide password' : 'Show password'}
+              >
+                {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
           <div>
             <label className="label">Confirm password</label>
-            <input className="input" type="password" required placeholder="Repeat it" value={form.confirm} onChange={set('confirm')} />
+            <input
+              className="input"
+              type={showPw ? 'text' : 'password'}
+              required
+              placeholder="Repeat password"
+              value={form.confirm}
+              onChange={set('confirm')}
+            />
           </div>
         </div>
         <button className="btn-primary w-full" disabled={busy}>
-          {busy && <Loader2 className="h-4 w-4 animate-spin" />} Create account
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />} Create free account
         </button>
       </form>
     </AuthShell>

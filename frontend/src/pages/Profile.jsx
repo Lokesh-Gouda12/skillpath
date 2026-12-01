@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Loader2, Plus, Save, Trash2, Compass } from 'lucide-react'
+import { CheckCircle2, Compass, Loader2, Plus, Save, Search, Trash2 } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../components/Toast'
 import { Badge, EmptyState, ErrorBox, PageHeader, ProgressRing, Spinner } from '../components/ui'
 import { LEVELS, LevelDots, SourceBadge } from '../components/skills'
 
@@ -11,6 +12,7 @@ const EMPTY = { education: '', college: '', branch: '', grad_year: '', github_ur
 
 export default function Profile() {
   const { user } = useAuth()
+  const toast = useToast()
   const [view, setView] = useState(null)
   const [form, setForm] = useState(EMPTY)
   const [catalog, setCatalog] = useState([])
@@ -19,6 +21,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false)
   const [newSkill, setNewSkill] = useState({ skill_id: '', level: 2 })
   const [adding, setAdding] = useState(false)
+  const [skillFilter, setSkillFilter] = useState('')
 
   const fillForm = (p) =>
     setForm(Object.fromEntries(Object.keys(EMPTY).map((k) => [k, p[k] ?? ''])))
@@ -43,19 +46,26 @@ export default function Profile() {
         github_url: clean(form.github_url), linkedin_url: clean(form.linkedin_url), bio: clean(form.bio),
       })
       setView(v); setSaved(true)
+      toast?.success('Profile updated')
     } catch (err) { setError(err.message) } finally { setSaving(false) }
   }
 
   const changeLevel = async (skill_id, level) => {
     setError('')
-    try { await api.post('/profile/skills', { skill_id, level: Number(level) }); await refresh() }
-    catch (err) { setError(err.message) }
+    try {
+      await api.post('/profile/skills', { skill_id, level: Number(level) })
+      await refresh()
+      toast?.success('Skill level updated')
+    } catch (err) { setError(err.message) }
   }
 
   const removeSkill = async (skill_id) => {
     setError('')
-    try { await api.del(`/profile/skills/${skill_id}`); await refresh() }
-    catch (err) { setError(err.message) }
+    try {
+      await api.del(`/profile/skills/${skill_id}`)
+      await refresh()
+      toast?.info('Skill removed from profile')
+    } catch (err) { setError(err.message) }
   }
 
   const addSkill = async () => {
@@ -65,10 +75,10 @@ export default function Profile() {
       await api.post('/profile/skills', { skill_id: Number(newSkill.skill_id), level: Number(newSkill.level) })
       setNewSkill({ skill_id: '', level: 2 })
       await refresh()
+      toast?.success('Skill added to profile')
     } catch (err) { setError(err.message) } finally { setAdding(false) }
   }
 
-  // skills the student does not have yet, grouped by category for the dropdown
   const available = useMemo(() => {
     if (!view) return {}
     const have = new Set(view.skills.map((s) => s.skill_id))
@@ -78,18 +88,23 @@ export default function Profile() {
     }, {})
   }, [catalog, view])
 
+  const filteredUserSkills = useMemo(() => {
+    if (!view) return []
+    const q = skillFilter.trim().toLowerCase()
+    return view.skills.filter((s) => !q || s.name.toLowerCase().includes(q) || s.category.toLowerCase().includes(q))
+  }, [view, skillFilter])
+
   if (!view) return error ? <ErrorBox message={error} /> : <Spinner label="Loading your profile..." />
 
   return (
     <div className="fade-up">
-      <PageHeader title="My Profile" subtitle="Keep this up to date. Better data means better career matches." />
+      <PageHeader title="My Profile" subtitle="Keep your background and skill inventory accurate for sharper career matching." />
       <div className="mb-6"><ErrorBox message={error} /></div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          {/* basic details */}
           <form onSubmit={save} className="card p-6">
-            <h2 className="mb-5 text-lg font-semibold text-white">About you</h2>
+            <h2 className="mb-5 text-lg font-bold text-white">About you</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="label">Full name</label>
@@ -110,7 +125,7 @@ export default function Profile() {
               </div>
               <div>
                 <label className="label">College / university</label>
-                <input className="input" placeholder="Your college" value={form.college} onChange={set('college')} />
+                <input className="input" placeholder="Your institution" value={form.college} onChange={set('college')} />
               </div>
               <div>
                 <label className="label">Graduation year</label>
@@ -125,8 +140,8 @@ export default function Profile() {
                 <input className="input" placeholder="https://linkedin.com/in/you" value={form.linkedin_url} onChange={set('linkedin_url')} />
               </div>
               <div className="sm:col-span-2">
-                <label className="label">Short bio</label>
-                <textarea className="input min-h-24" maxLength={1000} placeholder="Tell us about your goals and interests"
+                <label className="label">Professional bio</label>
+                <textarea className="input min-h-24" maxLength={1000} placeholder="Summarize your goals, projects, and interests"
                           value={form.bio} onChange={set('bio')} />
               </div>
             </div>
@@ -138,15 +153,13 @@ export default function Profile() {
             </div>
           </form>
 
-          {/* skills */}
           <div className="card p-6">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-white">My skills <span className="text-muted">({view.skills.length})</span></h2>
-              <Link to="/resume" className="text-sm font-medium text-violet-400 hover:text-violet-300">Import from resume</Link>
+              <h2 className="text-lg font-bold text-white">My skills <span className="text-muted">({view.skills.length})</span></h2>
+              <Link to="/resume" className="text-sm font-semibold text-violet-400 hover:text-violet-300">Import from resume</Link>
             </div>
 
-            {/* add skill row */}
-            <div className="mb-6 flex flex-wrap gap-3 rounded-xl border border-line bg-panel2 p-3">
+            <div className="mb-5 flex flex-wrap gap-3 rounded-xl border border-line bg-panel2 p-3">
               <select className="input min-w-48 flex-1" value={newSkill.skill_id}
                       onChange={(e) => setNewSkill({ ...newSkill, skill_id: e.target.value })}>
                 <option value="">Choose a skill to add...</option>
@@ -165,16 +178,24 @@ export default function Profile() {
               </button>
             </div>
 
+            {view.skills.length > 4 && (
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                <input className="input !pl-9 !py-2 text-sm" placeholder="Filter your skills..."
+                       value={skillFilter} onChange={(e) => setSkillFilter(e.target.value)} />
+              </div>
+            )}
+
             {view.skills.length === 0 ? (
-              <EmptyState icon={Plus} title="No skills yet"
-                text="Add skills above, or upload your resume and we will find them for you."
+              <EmptyState icon={Plus} title="No skills added yet"
+                text="Add skills above, or upload your resume and let SkillPath extract them for you."
                 action={<Link to="/resume" className="btn-primary">Scan my resume</Link>} />
             ) : (
               <div className="divide-y divide-line">
-                {view.skills.map((s) => (
+                {filteredUserSkills.map((s) => (
                   <div key={s.skill_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <div className="font-medium text-white">{s.name}</div>
+                      <div className="font-semibold text-white">{s.name}</div>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="text-xs text-muted">{s.category}</span>
                         <SourceBadge source={s.source} verified={s.verified} />
@@ -183,7 +204,7 @@ export default function Profile() {
                     <div className="flex items-center gap-3">
                       <LevelDots level={s.level} />
                       {s.verified ? (
-                        <Badge tone="gray">{s.level_label}</Badge>
+                        <Badge tone="green">{s.level_label}</Badge>
                       ) : (
                         <select className="input !w-auto !py-1.5 text-sm" value={s.level}
                                 onChange={(e) => changeLevel(s.skill_id, e.target.value)}>
@@ -200,30 +221,32 @@ export default function Profile() {
               </div>
             )}
             <p className="mt-4 text-xs text-muted">
-              Verified skills were proven by a test, so their level is locked. Retake the test to change it.
+              Assessment-verified skills are locked to prevent tampering. Retake the quiz anytime to raise your level.
             </p>
           </div>
         </div>
 
-        {/* side summary */}
         <div className="space-y-6">
           <div className="card flex flex-col items-center p-6 text-center">
-            <div className="mb-3 text-sm text-muted">Profile completion</div>
+            <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">Profile Completion</div>
             <ProgressRing value={view.completion_percent} size={140} />
             <p className="mt-4 text-xs text-muted">
-              {view.completion_percent < 100 ? 'Fill in more details to reach 100%.' : 'Your profile is complete!'}
+              {view.completion_percent < 100 ? 'Complete your details and links to reach 100%.' : 'Your profile is 100% complete!'}
             </p>
           </div>
           <div className="card p-6">
-            <div className="mb-2 text-sm text-muted">Target career</div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Target Career</div>
             {view.target_role ? (
               <>
-                <div className="text-lg font-semibold text-white">{view.target_role}</div>
-                <Link to="/roadmap" className="mt-3 inline-block text-sm font-medium text-violet-400 hover:text-violet-300">View my roadmap</Link>
+                <div className="text-lg font-bold text-white">{view.target_role}</div>
+                <div className="mt-4 flex flex-col gap-2">
+                  <Link to="/roadmap" className="btn-primary w-full text-xs">View my roadmap</Link>
+                  <Link to="/prep" className="btn-ghost w-full text-xs">Interview &amp; capstone prep</Link>
+                </div>
               </>
             ) : (
               <>
-                <p className="text-sm text-slate-300">You have not picked a career goal yet.</p>
+                <p className="text-sm text-slate-300">No career goal selected yet.</p>
                 <Link to="/careers" className="btn-primary mt-4 w-full"><Compass className="h-4 w-4" /> Explore careers</Link>
               </>
             )}

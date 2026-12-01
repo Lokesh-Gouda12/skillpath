@@ -1,22 +1,30 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  ArrowRight, BadgeCheck, Clock, Compass, Flame, FileText, Layers, Target, TrendingUp,
+  ArrowRight, BadgeCheck, ClipboardCheck, Clock, Compass, FileText, Flame,
+  Layers, MessageSquareCode, Target, TrendingUp,
 } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
-import { EmptyState, ErrorBox, PageHeader, ProgressBar, ProgressRing, Spinner, Badge } from '../components/ui'
+import { Badge, EmptyState, ErrorBox, PageHeader, ProgressBar, ProgressRing, Spinner } from '../components/ui'
+import { SkillRadarChart } from '../components/Charts'
 
-function Stat({ icon: Icon, label, value, hint }) {
+function Stat({ icon: Icon, label, value, hint, tone = 'violet' }) {
+  const toneCls = {
+    violet: 'from-violet-500/20 to-indigo-500/10 text-violet-300',
+    green: 'from-emerald-500/20 to-teal-500/10 text-emerald-300',
+    amber: 'from-amber-500/20 to-orange-500/10 text-amber-300',
+    cyan: 'from-cyan-500/20 to-blue-500/10 text-cyan-300',
+  }[tone]
   return (
-    <div className="card p-5">
+    <div className="card-interactive p-5">
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-sm text-muted">{label}</span>
-        <div className="gradient-bg flex h-9 w-9 items-center justify-center rounded-lg">
-          <Icon className="h-[18px] w-[18px] text-white" />
+        <span className="text-xs font-medium text-muted">{label}</span>
+        <div className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${toneCls} border border-white/10`}>
+          <Icon className="h-[18px] w-[18px]" />
         </div>
       </div>
-      <div className="text-3xl font-bold text-white">{value}</div>
+      <div className="font-display text-3xl font-extrabold text-white">{value}</div>
       {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
     </div>
   )
@@ -45,143 +53,191 @@ export default function Dashboard() {
 
   return (
     <div className="fade-up">
-      <PageHeader title={`${greeting()}, ${firstName}`}
-                  subtitle="Here is where you stand on your career journey." />
+      <PageHeader
+        title={`${greeting()}, ${firstName}`}
+        subtitle="Your live career telemetry, verified competencies, and next learning milestone."
+        action={
+          <>
+            <Link to="/resume" className="btn-ghost !py-2 text-xs"><FileText className="h-3.5 w-3.5" /> Scan resume</Link>
+            <Link to="/assessments" className="btn-primary !py-2 text-xs"><ClipboardCheck className="h-3.5 w-3.5" /> Verify a skill</Link>
+          </>
+        }
+      />
 
-      {/* getting-started prompts */}
+      {/* onboarding checklist if needed */}
       {(noSkills || noRole) && (
         <div className="glass mb-8 p-6">
-          <h2 className="mb-1 text-lg font-semibold text-white">Let us get you started</h2>
-          <p className="mb-5 text-sm text-muted">Two quick steps unlock your personal readiness score and roadmap.</p>
+          <h2 className="mb-1 text-lg font-bold text-white">Complete your setup</h2>
+          <p className="mb-5 text-sm text-muted">Two quick steps unlock your readiness score, skill radar, and roadmap.</p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Link to="/resume" className={`card p-4 transition hover:border-violet-500/60 ${!noSkills ? 'opacity-60' : ''}`}>
+            <Link to="/resume" className={`card-interactive p-4 ${!noSkills ? 'opacity-65' : ''}`}>
               <FileText className="mb-2 h-5 w-5 text-violet-400" />
-              <div className="font-semibold text-white">1. Add your skills</div>
-              <div className="text-sm text-muted">Upload your resume and we detect skills for you.</div>
+              <div className="font-semibold text-white">1. Import or add your skills</div>
+              <div className="mt-0.5 text-sm text-muted">Upload a resume or paste text to detect skills automatically.</div>
             </Link>
-            <Link to="/careers" className={`card p-4 transition hover:border-violet-500/60 ${!noRole ? 'opacity-60' : ''}`}>
-              <Compass className="mb-2 h-5 w-5 text-blue-400" />
+            <Link to="/careers" className={`card-interactive p-4 ${!noRole ? 'opacity-65' : ''}`}>
+              <Compass className="mb-2 h-5 w-5 text-cyan-400" />
               <div className="font-semibold text-white">2. Choose a target career</div>
-              <div className="text-sm text-muted">See your best-fit roles and pick one to aim for.</div>
+              <div className="mt-0.5 text-sm text-muted">Compare your best-fit roles and generate your learning path.</div>
             </Link>
           </div>
         </div>
       )}
 
+      {/* top row: readiness + KPI grid */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* readiness */}
-        <div className="card flex flex-col items-center justify-center p-8 text-center">
-          <div className="mb-4 text-sm text-muted">Career readiness</div>
-          <ProgressRing value={data.readiness_score ?? 0} size={170} label="ready" />
+        <div className="card flex flex-col items-center justify-center p-7 text-center">
+          <div className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted">Career Readiness</div>
+          <ProgressRing value={data.readiness_score ?? 0} size={168} label="ready" />
           <div className="mt-5 text-sm text-slate-300">
             {data.target_role
-              ? <>Target: <span className="font-semibold text-white">{data.target_role}</span></>
-              : 'No target role chosen yet'}
+              ? <>Target: <span className="font-bold text-white">{data.target_role}</span></>
+              : 'No target role selected yet'}
           </div>
-          {data.target_role && (
-            <Link to="/careers" className="mt-3 text-sm font-medium text-violet-400 hover:text-violet-300">
-              View skill gap <ArrowRight className="inline h-3.5 w-3.5" />
+          <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs">
+            <Link to="/careers" className="font-semibold text-violet-400 hover:text-violet-300">
+              {data.target_role ? 'Analyze skill gap' : 'Pick a target role'} <ArrowRight className="inline h-3.5 w-3.5" />
             </Link>
-          )}
+            {data.target_role && (
+              <Link to="/prep" className="font-semibold text-cyan-400 hover:text-cyan-300">
+                Interview prep <ArrowRight className="inline h-3.5 w-3.5" />
+              </Link>
+            )}
+          </div>
         </div>
 
-        {/* stats */}
         <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
-          <Stat icon={Layers} label="Skills tracked" value={data.skills_total} hint={`Avg level ${data.average_level} / 3`} />
-          <Stat icon={BadgeCheck} label="Verified skills" value={data.skills_verified} hint="Proven by tests" />
-          <Stat icon={Flame} label="Day streak" value={data.streak_days} hint="Keep showing up" />
-          <Stat icon={Clock} label="Hours left"
-                value={data.roadmap ? data.roadmap.remaining_hours : '-'} hint="To finish your roadmap" />
+          <Stat icon={Layers} label="Skills tracked" value={data.skills_total} hint={`Average level ${data.average_level} / 3`} tone="violet" />
+          <Stat icon={BadgeCheck} label="Verified skills" value={data.skills_verified} hint="Proven by weighted tests" tone="green" />
+          <Stat icon={Flame} label="Active streak" value={`${data.streak_days}d`} hint="Keep daily momentum" tone="amber" />
+          <Stat icon={Clock} label="Roadmap hours left" value={data.roadmap ? `${data.roadmap.remaining_hours}h` : '—'} hint="Estimated to reach target" tone="cyan" />
         </div>
       </div>
 
+      {/* middle row: roadmap + radar */}
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        {/* roadmap progress + next step */}
         <div className="card p-6 lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-white">
               <Target className="h-5 w-5 text-violet-400" /> Roadmap progress
             </h2>
-            <Link to="/roadmap" className="text-sm font-medium text-violet-400 hover:text-violet-300">Open roadmap</Link>
+            <Link to="/roadmap" className="text-sm font-semibold text-violet-400 hover:text-violet-300">Open roadmap</Link>
           </div>
+
           {data.roadmap ? (
             <>
               <div className="mb-2 flex justify-between text-sm text-slate-300">
-                <span>{data.roadmap.completed_items} of {data.roadmap.total_items} steps done</span>
-                <span className="font-semibold text-white">{data.roadmap.completion_percent}%</span>
+                <span>{data.roadmap.completed_items} of {data.roadmap.total_items} milestones complete</span>
+                <span className="font-bold text-white">{data.roadmap.completion_percent}%</span>
               </div>
               <ProgressBar value={data.roadmap.completion_percent} />
+
               {data.next_step ? (
-                <div className="mt-6 rounded-xl border border-line bg-panel2 p-4">
-                  <div className="mb-1 text-xs uppercase tracking-wider text-muted">Your next step</div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-lg font-semibold text-white">{data.next_step.skill}</span>
-                    <Badge tone="blue">{data.next_step.current_label} to {data.next_step.target_label}</Badge>
+                <div className="mt-6 rounded-2xl border border-violet-500/25 bg-panel2 p-5">
+                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-violet-300">Recommended next step</div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-lg font-bold text-white">{data.next_step.skill}</span>
+                      <Badge tone="blue">{data.next_step.current_label} → {data.next_step.target_label}</Badge>
+                    </div>
+                    <span className="text-xs text-muted">~{data.next_step.estimated_hours}h</span>
                   </div>
                   {data.next_step.resources?.[0] && (
-                    <a href={data.next_step.resources[0].url} target="_blank" rel="noreferrer"
-                       className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-violet-400 hover:text-violet-300">
-                      Start with: {data.next_step.resources[0].title} <ArrowRight className="h-3.5 w-3.5" />
+                    <a
+                      href={data.next_step.resources[0].url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-cyan-400 hover:text-cyan-300"
+                    >
+                      Start resource: {data.next_step.resources[0].title} <ArrowRight className="h-3.5 w-3.5" />
                     </a>
                   )}
                 </div>
               ) : (
-                <p className="mt-6 text-sm text-emerald-300">Every roadmap step is complete. Amazing work!</p>
+                <div className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+                  Every roadmap milestone is complete! Head to <Link to="/prep" className="font-semibold underline">Interview &amp; Projects</Link> to lock in offers.
+                </div>
               )}
+
+              {/* quick actions strip */}
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <Link to="/prep" className="flex items-center gap-3 rounded-xl border border-line bg-panel2/80 p-3.5 transition hover:border-cyan-500/40">
+                  <MessageSquareCode className="h-5 w-5 text-cyan-400" />
+                  <div>
+                    <div className="text-sm font-semibold text-white">Practice interview Q&amp;A</div>
+                    <div className="text-xs text-muted">Role-specific questions &amp; capstones</div>
+                  </div>
+                </Link>
+                <Link to="/passport" className="flex items-center gap-3 rounded-xl border border-line bg-panel2/80 p-3.5 transition hover:border-emerald-500/40">
+                  <BadgeCheck className="h-5 w-5 text-emerald-400" />
+                  <div>
+                    <div className="text-sm font-semibold text-white">Share Skill Passport</div>
+                    <div className="text-xs text-muted">Export PDF or copy public link</div>
+                  </div>
+                </Link>
+              </div>
             </>
           ) : (
-            <EmptyState icon={Target} title="No roadmap yet"
-              text="Choose a target career and we will build your step-by-step learning path."
-              action={<Link to="/careers" className="btn-primary">Find my career</Link>} />
+            <EmptyState
+              icon={Target}
+              title="No roadmap generated yet"
+              text="Select a target role in Career Match and SkillPath will build your prerequisite-ordered study plan."
+              action={<Link to="/careers" className="btn-primary">Explore career matches</Link>}
+            />
           )}
         </div>
 
-        {/* categories */}
+        {/* radar + category breakdown */}
         <div className="card p-6">
-          <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-white">
-            <TrendingUp className="h-5 w-5 text-blue-400" /> Skills by area
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-white">
+            <TrendingUp className="h-5 w-5 text-cyan-400" /> Skill Radar
           </h2>
           {data.category_breakdown.length ? (
-            <div className="space-y-4">
-              {data.category_breakdown.map((c) => (
-                <div key={c.category}>
-                  <div className="mb-1 flex justify-between text-sm">
-                    <span className="text-slate-300">{c.category}</span>
-                    <span className="text-muted">{c.skills} skill{c.skills > 1 ? 's' : ''}</span>
+            <>
+              <SkillRadarChart categories={data.category_breakdown} />
+              <div className="mt-4 space-y-3">
+                {data.category_breakdown.map((c) => (
+                  <div key={c.category}>
+                    <div className="mb-1 flex justify-between text-xs">
+                      <span className="font-medium text-slate-200">{c.category}</span>
+                      <span className="text-muted">{c.skills} skill{c.skills > 1 ? 's' : ''} · {c.avg_level}/3</span>
+                    </div>
+                    <ProgressBar value={(c.avg_level / 3) * 100} />
                   </div>
-                  <ProgressBar value={(c.avg_level / 3) * 100} />
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            </>
           ) : (
-            <p className="text-sm text-muted">Add skills to see your strengths by area.</p>
+            <p className="py-10 text-center text-sm text-muted">Add or scan skills to visualize your Skill Radar across domains.</p>
           )}
         </div>
       </div>
 
-      {/* recent quizzes */}
+      {/* recent assessments */}
       <div className="card mt-6 p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-white">Recent skill tests</h2>
-          <Link to="/assessments" className="text-sm font-medium text-violet-400 hover:text-violet-300">Take a test</Link>
+          <h2 className="text-lg font-bold text-white">Recent skill assessments</h2>
+          <Link to="/assessments" className="text-sm font-semibold text-violet-400 hover:text-violet-300">Take a test</Link>
         </div>
         {data.recent_attempts.length ? (
           <div className="divide-y divide-line">
             {data.recent_attempts.map((a, i) => (
               <div key={i} className="flex items-center justify-between py-3">
                 <div>
-                  <div className="font-medium text-white">{a.skill}</div>
+                  <div className="font-semibold text-white">{a.skill}</div>
                   <div className="text-xs text-muted">{new Date(a.submitted_at).toLocaleDateString()}</div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <Badge tone={a.level === 'None' ? 'red' : 'green'}>{a.level === 'None' ? 'Not verified' : a.level}</Badge>
-                  <span className="w-14 text-right font-semibold text-white">{a.score_percent}%</span>
+                  <Badge tone={a.level === 'None' ? 'red' : 'green'}>
+                    {a.level === 'None' ? 'Not verified' : a.level}
+                  </Badge>
+                  <span className="w-14 text-right font-mono text-sm font-bold text-white">{a.score_percent}%</span>
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted">No tests yet. Take one to verify a skill and earn a badge.</p>
+          <p className="text-sm text-muted">No assessments completed yet. Pass a quiz to earn verified Skill Passport badges.</p>
         )}
       </div>
     </div>

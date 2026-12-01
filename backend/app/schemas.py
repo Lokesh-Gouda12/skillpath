@@ -66,6 +66,12 @@ class WhatIfIn(BaseModel):
     skills: list[WhatIfSkill]
 
 
+class ResumeTextIn(BaseModel):
+    text: str = Field(min_length=30, max_length=50000)
+    title: str = Field("Pasted Resume", max_length=120)
+    apply: bool = True
+
+
 class RoadmapStatusIn(BaseModel):
     status: Literal["todo", "in_progress", "done"]
 
