@@ -52,8 +52,7 @@ export default function SkillGap() {
 
   // what-if simulator: ask the backend whenever the selection changes
   useEffect(() => {
-    if (!gap) return
-    if (!picked.length) { setSim(null); return }
+    if (!gap || !picked.length) return
     let cancelled = false
     const skills = gap.items.filter((i) => picked.includes(i.skill_id))
       .map((i) => ({ skill_id: i.skill_id, level: i.required_level }))
@@ -62,6 +61,8 @@ export default function SkillGap() {
       .catch((e) => { if (!cancelled) setError(e.message) })
     return () => { cancelled = true }
   }, [picked, gap, roleId])
+
+  const activeSim = picked.length ? sim : null
 
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
 
@@ -168,22 +169,22 @@ export default function SkillGap() {
               </div>
 
               <div className="mt-5 rounded-xl border border-line bg-panel2 p-4">
-                {sim ? (
+                {activeSim ? (
                   <>
                     <div className="flex items-end justify-between">
                       <div>
                         <div className="text-xs text-muted">Now</div>
-                        <div className="text-2xl font-bold text-slate-300">{sim.before_percent}%</div>
+                        <div className="text-2xl font-bold text-slate-300">{activeSim.before_percent}%</div>
                       </div>
                       <div className="text-muted">to</div>
                       <div className="text-right">
                         <div className="text-xs text-muted">After learning</div>
-                        <div className="gradient-text text-3xl font-extrabold">{sim.after_percent}%</div>
+                        <div className="gradient-text text-3xl font-extrabold">{activeSim.after_percent}%</div>
                       </div>
                     </div>
-                    <ProgressBar value={sim.after_percent} className="mt-3" />
+                    <ProgressBar value={activeSim.after_percent} className="mt-3" />
                     <div className="mt-3 text-center text-sm font-semibold text-emerald-300">
-                      +{sim.improvement} points closer to {sim.role}
+                      +{activeSim.improvement} points closer to {activeSim.role}
                     </div>
                   </>
                 ) : (
